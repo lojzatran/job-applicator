@@ -85,7 +85,9 @@ async function main() {
     {
       data: env.DATASET_NAME ?? DATASET_NAME,
       evaluators: [correctnessEvaluator],
-      summaryEvaluators: [createSummaryEval()],
+      summaryEvaluators: [
+        createSummaryEval((reference) => reference.isValidJob),
+      ],
       experimentPrefix: JEV_EXPERIMENT_PREFIX,
       maxConcurrency: 2,
       metadata: {

@@ -39,6 +39,7 @@ const appEnvSchema = z.object({
   AI_GATEWAY_CRITIQUE_MODEL: z.string().optional(),
   AI_GATEWAY_CV_PARSER_MODEL: z.string().optional(),
   AI_GATEWAY_DECISION_MODEL: z.string().optional(),
+  AI_GATEWAY_GUARD_DECISION_MODEL: z.string().default('modaic/mo'),
   AI_GATEWAY_EMBEDDING_MODEL: z.string().optional(),
   AI_GATEWAY_EMBEDDING_DIMENSIONS: z.coerce
     .number()

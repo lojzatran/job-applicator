@@ -93,7 +93,9 @@ async function main() {
       data: datasetName,
       uploadRuns,
       evaluators: [correctnessEvaluator],
-      summaryEvaluators: [createSummaryEval()],
+      summaryEvaluators: [
+        createSummaryEval((reference) => reference.isValidJob),
+      ],
       experimentPrefix: JEV_LLM_EXPERIMENT_PREFIX,
       maxConcurrency: 2,
       metadata: {

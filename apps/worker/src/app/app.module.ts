@@ -28,7 +28,11 @@ import { CvEmbeddingsRepository } from './cv/embeddings/cv-embeddings.repository
 import { Cv, JobApplicationProcessingRun } from '@apps/shared';
 import { checkpointerProvider } from './ai/providers/checkpointer.provider';
 import { jobEvaluatorProvider } from './ai/providers/job-evaluator.provider';
-import { decisionProvider } from './ai/providers/decision.provider';
+import {
+  decisionProvider,
+  guardDecisionProvider,
+} from './ai/providers/decision.provider';
+import { CvInputGuard } from './cv/cv-input-guard';
 
 @Module({
   imports: [
@@ -60,6 +64,8 @@ import { decisionProvider } from './ai/providers/decision.provider';
     CvService,
     checkpointerProvider,
     decisionProvider,
+    guardDecisionProvider,
+    CvInputGuard,
     jobEvaluatorLlmProvider,
     jobEvaluatorProvider,
   ],
