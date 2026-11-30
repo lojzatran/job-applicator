@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { LanggraphService } from './langgraph.service';
 import { JobsService } from '../../jobs/jobs.service';
 import { PdfService } from '../../documents/pdf/pdf.service';
+import { CvInputGuard } from '../../cv/cv-input-guard';
+import { PromptInjectionDetectedError } from '../../cv/prompt-injection-detected.error';
 import {
   createLogger,
   Cv,
@@ -49,6 +51,7 @@ export class AgentService {
   constructor(
     private readonly jobsService: JobsService,
     private readonly pdfService: PdfService,
+    private readonly cvInputGuard: CvInputGuard,
     private readonly langgraphService: LanggraphService,
     @InjectRepository(JobApplicationProcessingRun)
     private readonly jobApplicationProcessingRunRepository: Repository<JobApplicationProcessingRun>,
@@ -109,6 +112,7 @@ export class AgentService {
   ) {
     try {
       const cvText = await this.pdfService.extractTextContent(filePath);
+      await this.cvInputGuard.assertNoPromptInjection(cvText);
       const hash = createHash('md5').update(cvText).digest('hex');
       const existingCv = await this.cvRepository.findOneBy({ hash });
       let maxAppliedJobs = options.maxJobs;
@@ -182,20 +186,34 @@ export class AgentService {
         },
       );
     } catch (error) {
-      try {
-        await this.jobApplicationProcessingRunRepository.update(
-          { threadId: options.threadId },
+      await this.markProcessingRunAsFailed(options.threadId);
+      if (error instanceof PromptInjectionDetectedError) {
+        this.logger.warn(
           {
-            status: 'failed',
+            threadId: options.threadId,
+            userId,
+            question: error.question,
+            probability: error.probability,
           },
+          'CV rejected by the prompt injection guard',
         );
-      } catch (statusError) {
-        this.logger.error(
-          { err: statusError, threadId: options.threadId },
-          'Failed to mark processing run as failed',
-        );
+        return;
       }
       throw error;
+    }
+  }
+
+  private async markProcessingRunAsFailed(threadId: string): Promise<void> {
+    try {
+      await this.jobApplicationProcessingRunRepository.update(
+        { threadId },
+        { status: 'failed' },
+      );
+    } catch (statusError) {
+      this.logger.error(
+        { err: statusError, threadId },
+        'Failed to mark processing run as failed',
+      );
     }
   }
 

@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AgentService, StreamChunk } from './agent.service';
 import { JobsService } from '../../jobs/jobs.service';
 import { PdfService } from '../../documents/pdf/pdf.service';
+import { CvInputGuard } from '../../cv/cv-input-guard';
+import { PromptInjectionDetectedError } from '../../cv/prompt-injection-detected.error';
 import { LanggraphService } from './langgraph.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -17,6 +19,7 @@ describe('AgentService', () => {
   let service: AgentService;
   let jobsService: jest.Mocked<JobsService>;
   let pdfService: jest.Mocked<PdfService>;
+  let cvInputGuard: jest.Mocked<CvInputGuard>;
   let langgraphService: jest.Mocked<LanggraphService>;
   let processingRunRepo: jest.Mocked<Repository<JobApplicationProcessingRun>>;
   let applicationRepo: jest.Mocked<Repository<JobApplication>>;
@@ -49,6 +52,10 @@ describe('AgentService', () => {
           useValue: {
             extractTextContent: jest.fn(),
           },
+        },
+        {
+          provide: CvInputGuard,
+          useValue: { assertNoPromptInjection: jest.fn() },
         },
         {
           provide: LanggraphService,
@@ -88,6 +95,8 @@ describe('AgentService', () => {
     service = module.get<AgentService>(AgentService);
     jobsService = module.get(JobsService);
     pdfService = module.get(PdfService);
+    cvInputGuard = module.get(CvInputGuard);
+    cvInputGuard.assertNoPromptInjection.mockResolvedValue(undefined);
     langgraphService = module.get(LanggraphService);
     processingRunRepo = module.get(
       getRepositoryToken(JobApplicationProcessingRun),
@@ -213,6 +222,27 @@ describe('AgentService', () => {
       { threadId: mockThreadId },
       { status: 'failed' },
     );
+  });
+
+  it('should fail the processing run without rethrowing when the guard detects a prompt injection', async () => {
+    pdfService.extractTextContent.mockResolvedValue('malicious cv text');
+    cvInputGuard.assertNoPromptInjection.mockRejectedValue(
+      new PromptInjectionDetectedError('generic_prompt_injection', 0.95),
+    );
+
+    await expect(
+      service.executeAgent(mockUserId, mockFilePath, mockOptions),
+    ).resolves.toBeUndefined();
+
+    expect(cvInputGuard.assertNoPromptInjection).toHaveBeenCalledWith(
+      'malicious cv text',
+    );
+    expect(processingRunRepo.update).toHaveBeenCalledWith(
+      { threadId: mockThreadId },
+      { status: 'failed' },
+    );
+    expect(jobsService.fetchJobs).not.toHaveBeenCalled();
+    expect(langgraphService.build).not.toHaveBeenCalled();
   });
 
   it('should dismiss a job application when job_evaluator reports dismissedJobsCount', async () => {

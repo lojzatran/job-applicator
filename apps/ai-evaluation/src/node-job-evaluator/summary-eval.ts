@@ -1,4 +1,6 @@
-export function createSummaryEval() {
+export function createSummaryEval(
+  getReferenceResponse: (reference: Record<string, unknown>) => unknown,
+) {
   const startedAt = performance.now();
 
   return function summaryEval({
@@ -18,7 +20,8 @@ export function createSummaryEval() {
     }
 
     const diff = outputs.reduce((count, currentValue, index) => {
-      return currentValue.response === referenceOutputs[index].isValidJob
+      return currentValue.response ===
+        getReferenceResponse(referenceOutputs[index])
         ? count
         : count + 1;
     }, 0);
@@ -30,7 +33,8 @@ export function createSummaryEval() {
     const correctMatchedPairsCount = outputs.reduce(
       (count, currentValue, index) => {
         return currentValue.response === true &&
-          currentValue.response === referenceOutputs[index].isValidJob
+          currentValue.response ===
+            getReferenceResponse(referenceOutputs[index])
           ? count + 1
           : count;
       },
@@ -40,7 +44,7 @@ export function createSummaryEval() {
       return currentValue.response === true ? count + 1 : count;
     }, 0);
     const allMatchedPairs = referenceOutputs.reduce((count, currentValue) => {
-      return currentValue.isValidJob === true ? count + 1 : count;
+      return getReferenceResponse(currentValue) === true ? count + 1 : count;
     }, 0);
     const precision =
       aiMatchedPairs === 0

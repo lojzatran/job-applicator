@@ -91,6 +91,7 @@ For the website, `NEXT_PUBLIC_SUPABASE_URL` must be available when the Docker im
 
 - `JOB_EVALUATOR_METHOD` - Selects embeddings (`embedding`, the default), Jev (`jev`), a chat model (`llm`), or Jev with a chat model fallback (`jev_llm`).
 - `AI_GATEWAY_DECISION_MODEL` - Decision model for `jev` and `jev_llm`.
+- `AI_GATEWAY_GUARD_DECISION_MODEL` - Decision model for the CV prompt injection guard. Defaults to `modaic/mo`. The guard always runs on uploaded CVs, so `AI_GATEWAY_API_KEY` is required.
 - `JOB_EVALUATOR_PROVIDER` - Optional chat model provider for `llm` and `jev_llm`. Select `gemini`, `ollama`, or `ai_gateway`.
 - `JOB_EVALUATOR_EMBEDDING_THRESHOLD` - Weighted embedding score must exceed this value for the embedding job evaluator to return `apply`. Defaults to `0.9`.
 - `EMBEDDING_PROVIDER` - Embedding provider. Defaults to `ollama`. Use `ai_gateway` with `AI_GATEWAY_EMBEDDING_MODEL` and `AI_GATEWAY_API_KEY`.
