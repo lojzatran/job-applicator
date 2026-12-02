@@ -4,6 +4,7 @@ services:
     ports:
       - '127.0.0.1:5672:5672'
       - '127.0.0.1:15672:15672'
+      - '127.0.0.1:15692:15692'
     environment:
       - RABBITMQ_ERLANG_COOKIE=a_very_long_secret_cookie_for_rabbitmq_4_0
     healthcheck:
