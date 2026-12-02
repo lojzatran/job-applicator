@@ -16,7 +16,7 @@ export interface ProcessQueueOptions {
 export const getProcessQueueOptions = (
   queueName: string,
 ): ProcessQueueOptions => ({
-  durable: false,
+  durable: true,
   deadLetterExchange: DEAD_LETTER_EXCHANGE,
   deadLetterRoutingKey: getDeadLetterQueueName(queueName),
 });
