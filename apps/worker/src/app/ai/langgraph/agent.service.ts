@@ -67,13 +67,20 @@ export class AgentService {
    * Atomically moves a pending processing run to 'in progress'. Returns false
    * when the run is already claimed or finished, e.g. when RabbitMQ redelivers
    * a message after the consumer timeout while the first run is still active.
+   * When the claim throws, the run is marked as failed, otherwise it would stay
+   * pending and block new uploads of the user.
    */
   async claimProcessingRun(threadId: string): Promise<boolean> {
-    const result = await this.jobApplicationProcessingRunRepository.update(
-      { threadId, status: 'pending' },
-      { status: 'in progress' },
-    );
-    return (result.affected ?? 0) > 0;
+    try {
+      const result = await this.jobApplicationProcessingRunRepository.update(
+        { threadId, status: 'pending' },
+        { status: 'in progress' },
+      );
+      return (result.affected ?? 0) > 0;
+    } catch (error) {
+      await this.markProcessingRunAsFailed(threadId);
+      throw error;
+    }
   }
 
   private async setTotalJobs(threadId: string, totalJobs: number) {
