@@ -2,6 +2,7 @@ import { resolve } from 'path';
 import {
   combineEnvSchemas,
   createEnv,
+  rabbitmqEnvSchema,
   sharedEnvSchema,
 } from '@apps/shared/env-utils';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ const appEnvSchema = z.object({
     .trim()
     .min(1)
     .default('0.9')
-    .pipe(z.coerce.number().finite()),
+    .pipe(z.coerce.number<string>()),
   JOB_EVALUATOR_PROVIDER: z.enum(['gemini', 'ollama', 'ai_gateway']).optional(),
   CV_PARSER_PROVIDER: z.enum(['gemini', 'ollama', 'ai_gateway']).optional(),
   COVER_LETTER_GENERATOR_PROVIDER: z.enum(['ollama', 'ai_gateway']).optional(),
@@ -63,12 +64,13 @@ const appEnvSchema = z.object({
   COVER_LETTER_GENERATOR_MODEL: z.string().optional(),
   GEMINI_CRITIQUE_MODEL: z.string().default('gemini-3.1-flash-lite-preview'),
   CRITIQUE_MODEL: z.string().optional(),
-  RABBITMQ_URL: z.string(),
-  RABBITMQ_QUEUE_PROCESS: z.string().default('job_application.process'),
   STORAGE_DIR: z.string(),
 });
 
 export const env = createEnv({
   envPaths: [workspaceEnvPath],
-  schema: combineEnvSchemas(sharedEnvSchema, appEnvSchema),
+  schema: combineEnvSchemas(
+    combineEnvSchemas(sharedEnvSchema, rabbitmqEnvSchema),
+    appEnvSchema,
+  ),
 });

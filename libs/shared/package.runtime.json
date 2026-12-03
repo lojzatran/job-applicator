@@ -22,6 +22,10 @@
     "./pinoLogger": {
       "import": "./src/lib/logger/pinoLogger.js",
       "default": "./src/lib/logger/pinoLogger.js"
+    },
+    "./rabbitmq": {
+      "import": "./src/lib/messaging/rabbitmq-topology.js",
+      "default": "./src/lib/messaging/rabbitmq-topology.js"
     }
   }
 }

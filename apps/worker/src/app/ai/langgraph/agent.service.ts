@@ -63,40 +63,30 @@ export class AgentService {
     private readonly jobRepository: Repository<Job>,
   ) {}
 
-  private async initializeProcessingRun(
-    userId: string,
-    threadId: string,
-    totalJobs: number,
-  ) {
-    const baseJobApplicationProcessingRun = {
-      userId,
-      status: 'in progress',
-      totalJobs,
-      evaluatedJobApplications: 0,
-      dismissedJobApplications: 0,
-      uncertainJobApplications: 0,
-      appliedJobApplications: 0,
-    } as JobApplicationProcessingRun;
-
-    const existingRun =
-      await this.jobApplicationProcessingRunRepository.findOneBy({
-        threadId,
-      });
-
-    if (existingRun) {
-      await this.jobApplicationProcessingRunRepository.update(
-        { threadId },
-        baseJobApplicationProcessingRun,
+  /**
+   * Atomically moves a pending processing run to 'in progress'. Returns false
+   * when the run is already claimed or finished, e.g. when RabbitMQ redelivers
+   * a message after the consumer timeout while the first run is still active.
+   * When the claim throws, the run is marked as failed, otherwise it would stay
+   * pending and block new uploads of the user.
+   */
+  async claimProcessingRun(threadId: string): Promise<boolean> {
+    try {
+      const result = await this.jobApplicationProcessingRunRepository.update(
+        { threadId, status: 'pending' },
+        { status: 'in progress' },
       );
-      return;
+      return (result.affected ?? 0) > 0;
+    } catch (error) {
+      await this.markProcessingRunAsFailed(threadId);
+      throw error;
     }
+  }
 
-    await this.jobApplicationProcessingRunRepository.save(
-      this.jobApplicationProcessingRunRepository.create({
-        ...baseJobApplicationProcessingRun,
-        threadId,
-        createdAt: new Date(),
-      }),
+  private async setTotalJobs(threadId: string, totalJobs: number) {
+    await this.jobApplicationProcessingRunRepository.update(
+      { threadId },
+      { totalJobs },
     );
   }
 
@@ -149,11 +139,7 @@ export class AgentService {
         }
       }
 
-      await this.initializeProcessingRun(
-        userId,
-        options.threadId,
-        jobsToProcess.length,
-      );
+      await this.setTotalJobs(options.threadId, jobsToProcess.length);
 
       const agent = await this.langgraphService.build();
       const result: AsyncGenerator<StreamChunk, void, unknown> =

@@ -30,22 +30,63 @@ export class AppController {
     },
   ) {
     this.logger.info('Processing job applications...');
-    const channelRef = context.getChannelRef();
     try {
-      await this.agentService.executeAgent(userId, filePath, {
-        maxJobs,
-        linkedinEnabled,
-        startupJobsEnabled,
-        threadId,
-      });
-      channelRef.ack(context.getMessage());
+      if (await this.isNewRun(threadId)) {
+        await this.agentService.executeAgent(userId, filePath, {
+          maxJobs,
+          linkedinEnabled,
+          startupJobsEnabled,
+          threadId,
+        });
+      }
+      this.ack(context, threadId);
     } catch (error) {
       this.logger.error(
         { err: error, threadId },
         'Error processing job applications',
       );
-      // https://amqp-node.github.io/amqplib/channel_api.html#channel_nack
-      channelRef.nack(context.getMessage(), false, false);
+      this.reject(context, threadId);
+    }
+  }
+
+  /**
+   * Tries to update the job processing run to in progress. If update is successful,
+   * it is considered a new run and true is returned.
+   */
+  private async isNewRun(threadId: string): Promise<boolean> {
+    const claimed = await this.agentService.claimProcessingRun(threadId);
+    if (!claimed) {
+      this.logger.warn(
+        { threadId },
+        'Processing run is already in progress or finished, skipping message',
+      );
+    }
+    return claimed;
+  }
+
+  private ack(context: RmqContext, threadId: string): void {
+    try {
+      context.getChannelRef().ack(context.getMessage());
+    } catch (error) {
+      this.logger.error(
+        { err: error, threadId },
+        'Failed to ack message, the channel was probably closed',
+      );
+    }
+  }
+
+  /**
+   * Rejects without requeue so the message is routed to the dead letter queue.
+   * https://amqp-node.github.io/amqplib/channel_api.html#channel_nack
+   */
+  private reject(context: RmqContext, threadId: string): void {
+    try {
+      context.getChannelRef().nack(context.getMessage(), false, false);
+    } catch (error) {
+      this.logger.error(
+        { err: error, threadId },
+        'Failed to nack message, the channel was probably closed',
+      );
     }
   }
 }

@@ -26,6 +26,15 @@ const sharedEnvShape = {
   LANGSMITH_API_KEY: z.string().optional(),
 };
 
+/**
+ * RabbitMQ settings, only for apps that talk to the queue (website, worker).
+ * Not part of sharedEnvShape, because migrations run without RabbitMQ.
+ */
+export const rabbitmqEnvSchema = z.object({
+  RABBITMQ_URL: z.string(),
+  RABBITMQ_QUEUE_PROCESS: z.string().default('job_application.process'),
+});
+
 function loadEnvFile(path: string) {
   return existsSync(path) ? parse(readFileSync(path)) : {};
 }

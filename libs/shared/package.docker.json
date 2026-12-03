@@ -22,6 +22,10 @@
     "./pinoLogger": {
       "import": "./src/lib/logger/pinoLogger.ts",
       "default": "./src/lib/logger/pinoLogger.ts"
+    },
+    "./rabbitmq": {
+      "import": "./src/lib/messaging/rabbitmq-topology.ts",
+      "default": "./src/lib/messaging/rabbitmq-topology.ts"
     }
   },
   "dependencies": {

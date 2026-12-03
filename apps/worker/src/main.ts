@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { Transport } from '@nestjs/microservices';
 import { env } from './utils/env';
+import { getProcessQueueOptions } from '@apps/shared/rabbitmq';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice(AppModule, {
@@ -14,9 +15,7 @@ async function bootstrap() {
     options: {
       urls: [env.RABBITMQ_URL],
       queue: env.RABBITMQ_QUEUE_PROCESS,
-      queueOptions: {
-        durable: false,
-      },
+      queueOptions: getProcessQueueOptions(env.RABBITMQ_QUEUE_PROCESS),
       noAck: false,
       prefetchCount: 1,
     },

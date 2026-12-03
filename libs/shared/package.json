@@ -30,6 +30,12 @@
       "types": "./dist/lib/logger/pinoLogger.d.ts",
       "import": "./dist/lib/logger/pinoLogger.js",
       "default": "./dist/lib/logger/pinoLogger.js"
+    },
+    "./rabbitmq": {
+      "@apps/source": "./src/lib/messaging/rabbitmq-topology.ts",
+      "types": "./dist/lib/messaging/rabbitmq-topology.d.ts",
+      "import": "./dist/lib/messaging/rabbitmq-topology.js",
+      "default": "./dist/lib/messaging/rabbitmq-topology.js"
     }
   },
   "dependencies": {

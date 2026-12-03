@@ -66,10 +66,7 @@ describe('AgentService', () => {
         {
           provide: getRepositoryToken(JobApplicationProcessingRun),
           useValue: {
-            findOneBy: jest.fn(),
             update: jest.fn(),
-            save: jest.fn(),
-            create: jest.fn(),
           },
         },
         {
@@ -115,8 +112,6 @@ describe('AgentService', () => {
     ] as any;
     pdfService.extractTextContent.mockResolvedValue('cv text');
     jobsService.fetchJobs.mockResolvedValue(mockJobs);
-    processingRunRepo.findOneBy.mockResolvedValue(null);
-    processingRunRepo.create.mockImplementation((dto) => dto as any);
 
     const mockAgent = {
       stream: jest.fn(),
@@ -163,7 +158,10 @@ describe('AgentService', () => {
     expect(applicationRepo.findOne).toHaveBeenCalledWith({
       where: { job: { url: 'job1' }, cv: { id: 100 }, userId: mockUserId },
     });
-    expect(processingRunRepo.save).toHaveBeenCalled();
+    expect(processingRunRepo.update).toHaveBeenCalledWith(
+      { threadId: mockThreadId },
+      { totalJobs: 2 },
+    );
     expect(applicationRepo.update).toHaveBeenCalledWith(10, {
       evaluationResult: JobEvaluationDecision.UNCERTAIN,
       reason: 'borderline_fit',
@@ -209,8 +207,6 @@ describe('AgentService', () => {
     const mockJobs = [] as any;
     pdfService.extractTextContent.mockResolvedValue('cv text');
     jobsService.fetchJobs.mockResolvedValue(mockJobs);
-    processingRunRepo.findOneBy.mockResolvedValue(null);
-    processingRunRepo.create.mockImplementation((dto) => dto as any);
 
     langgraphService.build.mockRejectedValue(new Error('Graph build error'));
 
@@ -249,8 +245,6 @@ describe('AgentService', () => {
     const mockJobs = [{ id: 1, url: 'job1' }] as any;
     pdfService.extractTextContent.mockResolvedValue('cv text');
     jobsService.fetchJobs.mockResolvedValue(mockJobs);
-    processingRunRepo.findOneBy.mockResolvedValue(null);
-    processingRunRepo.create.mockImplementation((dto) => dto as any);
 
     const mockAgent = {
       stream: jest.fn(),
@@ -313,8 +307,7 @@ describe('AgentService', () => {
       expect(jobsService.filterOutProcessedJobs).not.toHaveBeenCalled();
       expect(langgraphService.build).not.toHaveBeenCalled();
       expect(applicationRepo.save).not.toHaveBeenCalled();
-      expect(processingRunRepo.findOneBy).not.toHaveBeenCalled();
-      expect(processingRunRepo.save).not.toHaveBeenCalled();
+      expect(processingRunRepo.update).toHaveBeenCalledTimes(1);
       expect(processingRunRepo.update).toHaveBeenCalledWith(
         { threadId: mockThreadId },
         { status: 'skipped' },
@@ -332,9 +325,6 @@ describe('AgentService', () => {
       applicationRepo.countBy.mockResolvedValue(count);
       jobsService.fetchJobs.mockResolvedValue(fetchedJobs);
       jobsService.filterOutProcessedJobs.mockResolvedValue(remainingJobs);
-      processingRunRepo.findOneBy.mockResolvedValue({
-        threadId: mockThreadId,
-      } as JobApplicationProcessingRun);
       const agent = {
         stream: jest.fn().mockResolvedValue(
           (async function* () {
@@ -379,39 +369,34 @@ describe('AgentService', () => {
     );
   });
 
-  it('should update existing processing run if it exists', async () => {
-    const mockJobs = [] as any;
-    pdfService.extractTextContent.mockResolvedValue('cv text');
-    jobsService.fetchJobs.mockResolvedValue(mockJobs);
+  it.each([
+    [1, true],
+    [0, false],
+    [undefined, false],
+  ])(
+    'claims only a pending processing run (affected %p -> %p)',
+    async (affected, expected) => {
+      processingRunRepo.update.mockResolvedValue({
+        affected,
+        raw: [],
+        generatedMaps: [],
+      });
 
-    processingRunRepo.findOneBy.mockResolvedValue({
-      threadId: mockThreadId,
-    } as any);
+      await expect(service.claimProcessingRun(mockThreadId)).resolves.toBe(
+        expected,
+      );
 
-    const mockAgent = {
-      stream: jest.fn().mockResolvedValue(
-        (async function* () {
-          yield* [];
-        })(),
-      ),
-    };
-    langgraphService.build.mockResolvedValue(mockAgent as any);
-
-    await service.executeAgent(mockUserId, mockFilePath, mockOptions);
-
-    expect(processingRunRepo.update).toHaveBeenCalledWith(
-      { threadId: mockThreadId },
-      expect.objectContaining({ status: 'in progress' }),
-    );
-    expect(processingRunRepo.save).not.toHaveBeenCalled();
-  });
+      expect(processingRunRepo.update).toHaveBeenCalledWith(
+        { threadId: mockThreadId, status: 'pending' },
+        { status: 'in progress' },
+      );
+    },
+  );
 
   it('should not fail if application is not found when processing chunks', async () => {
     const mockJobs = [{ id: 1, url: 'job1' }] as any;
     pdfService.extractTextContent.mockResolvedValue('cv text');
     jobsService.fetchJobs.mockResolvedValue(mockJobs);
-    processingRunRepo.findOneBy.mockResolvedValue(null);
-    processingRunRepo.create.mockImplementation((dto) => dto as any);
 
     const mockAgent = {
       stream: jest.fn(),

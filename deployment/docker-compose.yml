@@ -1,9 +1,15 @@
 services:
   rabbitmq:
     image: rabbitmq:4.2.3-management-alpine
+    # Fixed hostname: RabbitMQ stores data under rabbit@<hostname>,
+    # so a random container hostname would orphan the volume data.
+    hostname: rabbitmq
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
     ports:
       - '127.0.0.1:5672:5672'
       - '127.0.0.1:15672:15672'
+      - '127.0.0.1:15692:15692'
     environment:
       - RABBITMQ_ERLANG_COOKIE=a_very_long_secret_cookie_for_rabbitmq_4_0
     healthcheck:
@@ -179,6 +185,7 @@ services:
       - 4318:4318 # OTLP http receiver
 
 volumes:
+  rabbitmq_data:
   postgres_data:
   ollama_data:
   uploads:

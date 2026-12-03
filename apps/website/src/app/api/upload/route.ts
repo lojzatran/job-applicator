@@ -1,4 +1,9 @@
 import amqplib from 'amqplib';
+import {
+  DEAD_LETTER_EXCHANGE,
+  getDeadLetterQueueName,
+  getProcessQueueOptions,
+} from '@apps/shared/rabbitmq';
 import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -62,7 +67,21 @@ const sendToQueue = async ({
   const connection = await amqplib.connect(env.RABBITMQ_URL);
   try {
     const channel = await connection.createConfirmChannel();
-    await channel.assertQueue(env.RABBITMQ_QUEUE_PROCESS, { durable: false });
+    const deadLetterQueue = getDeadLetterQueueName(env.RABBITMQ_QUEUE_PROCESS);
+    await channel.assertExchange(DEAD_LETTER_EXCHANGE, 'direct', {
+      durable: true,
+    });
+    await channel.assertQueue(deadLetterQueue);
+    await channel.bindQueue(
+      deadLetterQueue,
+      DEAD_LETTER_EXCHANGE,
+      deadLetterQueue,
+    );
+
+    await channel.assertQueue(
+      env.RABBITMQ_QUEUE_PROCESS,
+      getProcessQueueOptions(env.RABBITMQ_QUEUE_PROCESS),
+    );
 
     channel.sendToQueue(
       env.RABBITMQ_QUEUE_PROCESS,
@@ -76,7 +95,7 @@ const sendToQueue = async ({
           userId,
         }),
       ),
-      { persistent: false },
+      { persistent: true },
     );
 
     await channel.waitForConfirms();
